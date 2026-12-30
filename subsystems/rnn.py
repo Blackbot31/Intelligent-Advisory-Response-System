@@ -1,121 +1,98 @@
+import json
+import os
+
 import numpy as np
 import torch
 import torch.nn as nn
-from datetime import datetime
+
+MODELS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "models")
 
 
 # ── RNN Model ─────────────────────────────────────────────────────────────────
 class OutbreakRNN(nn.Module):
     def __init__(self, input_size=1, hidden_size=64, num_layers=2, output_size=1):
         super(OutbreakRNN, self).__init__()
-        self.hidden_size = hidden_size
-        self.num_layers  = num_layers
-        self.rnn = nn.RNN(
-            input_size,
-            hidden_size,
-            num_layers,
-            batch_first=True,
-            nonlinearity="tanh"
-        )
+        self.rnn = nn.RNN(input_size, hidden_size, num_layers,
+                          batch_first=True, nonlinearity="tanh")
         self.fc = nn.Linear(hidden_size, output_size)
 
-    def forward(self, x, hidden=None):
-        out, hidden = self.rnn(x, hidden)
-        out = self.fc(out[:, -1, :])
-        return out, hidden
+    def forward(self, x):
+        out, _ = self.rnn(x)
+        return self.fc(out[:, -1, :])
+
+
+# ── Forecaster ────────────────────────────────────────────────────────────────
+class Forecaster:
+    """Trained once on COVID-19 curves (training/train_forecaster.py) and used as it is.
+
+    It reads the last 7 values of the 7-day average, so it needs 13 daily counts.
+    """
+    WINDOW = 7
+    MIN_DAYS = 13
+
+    def __init__(self, path=os.path.join(MODELS, "rnn_forecaster.json")):
+        with open(path) as f:
+            w = {k: torch.tensor(v[1], dtype=torch.float64).reshape(v[0]) for k, v in json.load(f).items()}
+        self.model = OutbreakRNN().double()
+        zeros = torch.zeros(64, dtype=torch.float64)
+        self.model.load_state_dict({
+            "rnn.weight_ih_l0": w["W1"].T, "rnn.weight_hh_l0": w["U1"].T,
+            "rnn.bias_ih_l0": w["b1"], "rnn.bias_hh_l0": zeros,
+            "rnn.weight_ih_l1": w["W2"].T, "rnn.weight_hh_l1": w["U2"].T,
+            "rnn.bias_ih_l1": w["b2"], "rnn.bias_hh_l1": zeros,
+            "fc.weight": w["V"].T, "fc.bias": w["c"]
+        })
+        self.model.eval()
+
+    @staticmethod
+    def smooth(daily):
+        """7-day trailing average. Accepts one series or a batch."""
+        daily = np.atleast_2d(np.asarray(daily, float))
+        total = np.cumsum(np.pad(daily, ((0, 0), (1, 0))), axis=1)
+        return (total[:, 7:] - total[:, :-7]) / 7
+
+    def roll(self, averages, days):
+        """Continues a batch of 7-day averages for a number of days."""
+        seq = np.asarray(averages, float)[:, -self.WINDOW:]
+        with torch.no_grad():
+            for _ in range(days):
+                x = seq[:, -self.WINDOW:]
+                scale = np.maximum(x.max(1, keepdims=True), 1)
+                step = self.model(torch.from_numpy(x / scale).unsqueeze(-1)).numpy()
+                seq = np.concatenate([seq, np.maximum(step, 0) * scale], axis=1)
+        return seq[:, self.WINDOW:]
+
+    @staticmethod
+    def weekly_totals(rolled):
+        """The 7-day average on day 7 times 7 is the total of that week."""
+        return 7 * rolled[:, 6::7].sum(1)
+
+    def total(self, daily, days=14):
+        """Expected number of new cases over the next 7 or 14 days."""
+        return self.weekly_totals(self.roll(self.smooth(daily), days))
 
 
 # ── Outbreak Trend Predictor ──────────────────────────────────────────────────
 class OutbreakTrendPredictor:
-    def __init__(self):
-        self.device      = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model       = OutbreakRNN().to(self.device)
-        self.optimizer   = torch.optim.Adam(self.model.parameters(), lr=0.001)
-        self.criterion   = nn.MSELoss()
-        self.is_trained  = False
+    def __init__(self, forecaster=None):
+        self.forecaster = forecaster or Forecaster()
         self.case_history = []
 
-    def add_case_record(self, cases: int):
-        self.case_history.append(cases)
-
-    def _normalize(self, data):
-        data   = np.array(data, dtype=np.float32)
-        max_val = max(data.max(), 1)
-        return data / max_val, max_val
-
-    def train_on_history(self, epochs=50):
-        if len(self.case_history) < 4:
-            return False
-
-        data, max_val = self._normalize(self.case_history)
-        self.max_val  = max_val
-
-        X, y = [], []
-        seq_len = 3
-        for i in range(len(data) - seq_len):
-            X.append(data[i:i + seq_len])
-            y.append(data[i + seq_len])
-
-        if not X:
-            return False
-
-        X_tensor = torch.tensor(np.array(X), dtype=torch.float32).unsqueeze(-1).to(self.device)
-        y_tensor = torch.tensor(np.array(y), dtype=torch.float32).unsqueeze(-1).to(self.device)
-
-        self.model.train()
-        for epoch in range(epochs):
-            self.optimizer.zero_grad()
-            output, _ = self.model(X_tensor)
-            loss = self.criterion(output, y_tensor)
-            loss.backward()
-            self.optimizer.step()
-
-        self.is_trained = True
-        return True
-
     def predict_next(self, days_ahead=3):
-        if not self.is_trained or len(self.case_history) < 3:
-            return self._simple_projection(days_ahead)
-
-        self.model.eval()
-        predictions = []
-        data, max_val = self._normalize(self.case_history)
-        sequence = list(data[-3:])
-
-        with torch.no_grad():
-            for _ in range(days_ahead):
-                input_tensor = torch.FloatTensor(
-                    sequence[-3:]
-                ).unsqueeze(0).unsqueeze(-1).to(self.device)
-                output, _ = self.model(input_tensor)
-                next_val  = output.item()
-                predictions.append(round(next_val * max_val))
-                sequence.append(next_val)
-
-        return [max(0, p) for p in predictions]
-
-    def _simple_projection(self, days_ahead):
-        if len(self.case_history) < 2:
-            last = self.case_history[-1] if self.case_history else 0
-            return [last] * days_ahead
-        growth = []
-        for i in range(1, len(self.case_history)):
-            prev = self.case_history[i - 1]
-            curr = self.case_history[i]
-            if prev > 0:
-                growth.append((curr - prev) / prev)
-        avg_growth = np.mean(growth) if growth else 0.1
-        projections = []
-        last = self.case_history[-1]
-        for _ in range(days_ahead):
-            last = round(last * (1 + avg_growth))
-            projections.append(max(0, last))
-        return projections
+        """Average daily cases expected on each coming day."""
+        history = [max(0.0, float(x)) for x in self.case_history]
+        if len(history) < self.forecaster.MIN_DAYS:
+            recent = history[-7:] or [0]
+            return [round(sum(recent) / len(recent))] * days_ahead
+        rolled = self.forecaster.roll(self.forecaster.smooth(history), days_ahead)
+        return [round(float(v)) for v in rolled[0]]
 
     def assess_trend(self):
         if len(self.case_history) < 3:
             return "insufficient data"
         recent = self.case_history[-3:]
+        if len(self.case_history) >= 21:
+            recent = [sum(self.case_history[-21:-14]), sum(self.case_history[-14:-7]), sum(self.case_history[-7:])]
         if recent[-1] > recent[-2] > recent[-3]:
             rate = (recent[-1] - recent[-3]) / max(recent[-3], 1) * 100
             if rate > 50:
@@ -215,81 +192,30 @@ class OutbreakTrendPredictor:
 
     def run_full_analysis(self, case_history: list, days_ahead=3):
         self.case_history = case_history
-        self.train_on_history()
         predictions = self.predict_next(days_ahead)
         trend       = self.assess_trend()
-        report      = self.generate_written_report(predictions, trend, days_ahead)
         return {
             "case_history":  case_history,
             "trend":         trend,
             "predictions":   predictions,
             "days_ahead":    days_ahead,
-            "written_report": report
+            "method":        "recurrent network" if len(case_history) >= self.forecaster.MIN_DAYS
+                             else "recent average, because fewer than 13 days were given",
+            "written_report": self.generate_written_report(predictions, trend, days_ahead)
         }
+
 
 # ── Movement Pattern Recognition ──────────────────────────────────────────────
 class MovementPatternRecognizer:
-    def __init__(self):
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-        self.model  = OutbreakRNN(
-            input_size=1, hidden_size=64,
-            num_layers=2, output_size=1
-        ).to(self.device)
-        self.optimizer = torch.optim.Adam(
-            self.model.parameters(), lr=0.001
-        )
-        self.criterion = nn.MSELoss()
-
-    def _normalize(self, data):
-        data    = np.array(data, dtype=np.float32)
-        max_val = max(data.max(), 1)
-        return data / max_val, max_val
-
-    def _train(self, sequence, epochs=50):
-        if len(sequence) < 4:
-            return False
-        data, _ = self._normalize(sequence)
-        X, y    = [], []
-        for i in range(len(data) - 3):
-            X.append(data[i:i + 3])
-            y.append(data[i + 3])
-        if not X:
-            return False
-        X_t = torch.tensor(
-            np.array(X), dtype=torch.float32
-        ).unsqueeze(-1).to(self.device)
-        y_t = torch.tensor(
-            np.array(y), dtype=torch.float32
-        ).unsqueeze(-1).to(self.device)
-        self.model.train()
-        for _ in range(epochs):
-            self.optimizer.zero_grad()
-            out, _ = self.model(X_t)
-            loss   = self.criterion(out, y_t)
-            loss.backward()
-            self.optimizer.step()
-        return True
-
-    def _predict_next(self, sequence, days=3):
-        data, max_val = self._normalize(sequence)
-        seq           = list(data[-3:])
-        preds         = []
-        self.model.eval()
-        with torch.no_grad():
-            for _ in range(days):
-                inp = torch.tensor(
-                    np.array(seq[-3:]), dtype=torch.float32
-                ).unsqueeze(0).unsqueeze(-1).to(self.device)
-                out, _ = self.model(inp)
-                val    = out.item()
-                preds.append(max(0, round(val * max_val)))
-                seq.append(val)
-        return preds
+    def __init__(self, forecaster=None):
+        self.predictor = OutbreakTrendPredictor(forecaster)
 
     def _assess_region_trend(self, cases):
         if len(cases) < 2:
             return "insufficient data"
-        recent = cases[-3:] if len(cases) >= 3 else cases
+        if len(cases) >= 14:
+            cases = [sum(cases[-14:-7]), sum(cases[-7:])]
+        recent = cases[-3:]
         if len(recent) >= 2:
             if recent[-1] > recent[-2]:
                 growth = (recent[-1] - recent[-2]) / max(recent[-2], 1) * 100
@@ -318,20 +244,8 @@ class MovementPatternRecognizer:
         for region, cases in region_data.items():
             totals[region]  = sum(cases)
             trends[region]  = self._assess_region_trend(cases)
-            trained = self._train(cases)
-            if trained and len(cases) >= 4:
-                predictions[region] = self._predict_next(cases, days_ahead)
-            else:
-                last   = cases[-1] if cases else 0
-                growth = 0.1
-                if len(cases) >= 2 and cases[-2] > 0:
-                    growth = (cases[-1] - cases[-2]) / cases[-2]
-                preds  = []
-                val    = last
-                for _ in range(days_ahead):
-                    val = round(val * (1 + growth))
-                    preds.append(max(0, val))
-                predictions[region] = preds
+            self.predictor.case_history = cases
+            predictions[region] = self.predictor.predict_next(days_ahead)
 
             latest = cases[-1] if cases else 0
             prev   = cases[-2] if len(cases) >= 2 else 0
@@ -515,15 +429,3 @@ class MovementPatternRecognizer:
         lines.append("END OF REPORT")
 
         return "\n".join(lines)
-
-
-# ── Quick Test ────────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    predictor   = OutbreakTrendPredictor()
-    case_history = [10, 25, 60, 140, 310, 650, 1200]
-
-    result = predictor.run_full_analysis(case_history, days_ahead=3)
-
-    print(result["written_report"])
-    print(f"\nTrend     : {result['trend']}")
-    print(f"Predicted : {result['predictions']}")

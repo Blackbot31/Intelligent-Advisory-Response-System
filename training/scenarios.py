@@ -1,12 +1,4 @@
-import sys
-import os
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-import numpy as np
-from subsystems.cce import CoordinationControlEngine
-from subsystems.kau import KnowledgeAdvisoryUnit
-
-# ── Historical Outbreak Scenarios ─────────────────────────────────────────────
+# 27 synthetic outbreak scenarios with a recommended action.
 # Each scenario contains:
 # state: [cases, deaths, resources, hospitals, personnel,
 #         risk_score, supply_level, coordination_score,
@@ -15,7 +7,7 @@ from subsystems.kau import KnowledgeAdvisoryUnit
 #              2=issue advisory, 3=activate emergency protocol
 # reward: how good the action was
 
-HISTORICAL_SCENARIOS = [
+SCENARIOS = [
 
     # ── EARLY STAGE LOW RISK ──────────────────────────────────────────────────
     {
@@ -330,78 +322,3 @@ HISTORICAL_SCENARIOS = [
         }
     }
 ]
-
-
-def train_cce(cce, scenarios, epochs=10):
-    print(f"\nTraining CCE on {len(scenarios)} scenarios "
-          f"for {epochs} epochs...")
-    total = 0
-    for epoch in range(epochs):
-        for scenario in scenarios:
-            state      = scenario["state"]
-            action     = scenario["best_action"]
-            reward     = scenario["reward"]
-            next_state = [max(0, s * 0.95) for s in state]
-            done       = False
-            cce.remember(state, action, reward, next_state, done)
-            total += 1
-        cce.replay(batch_size=16)
-
-    # Run extra replay passes to accelerate learning
-    for _ in range(50):
-        cce.replay(batch_size=min(32, len(cce.memory)))
-
-    cce.save_model()
-    print(f"  CCE trained on {total} experiences")
-    print(f"  Memory size  : {len(cce.memory)}")
-    print(f"  Epsilon      : {round(cce.epsilon, 4)}")
-    print(f"  Confidence   : {round((1 - cce.epsilon) * 100, 2)}%")
-    print(f"  Model saved  : models/cce_model.pt")
-
-
-def train_kau(kau, scenarios, epochs=20):
-    print(f"\nTraining KAU on {len(scenarios)} scenarios "
-          f"for {epochs} epochs...")
-    total = 0
-    for epoch in range(epochs):
-        for scenario in scenarios:
-            state      = scenario["kau_state"]
-            action     = kau.select_advisory(state)
-            reward     = scenario["reward"]
-            next_state = {
-                "risk_score":     max(0, state["risk_score"] - 0.05),
-                "resource_level": min(1, state["resource_level"] + 0.05),
-                "days_active":    state["days_active"] + 1,
-                "cases":          state["cases"],
-                "deaths":         state["deaths"]
-            }
-            kau.update_knowledge(state, action, reward, next_state)
-            total += 1
-
-    kau.save_model()
-    print(f"  KAU trained on {total} experiences")
-    print(f"  States learned: {len(kau.q_table)}")
-    print(f"  Epsilon       : {round(kau.epsilon, 4)}")
-    print(f"  Model saved   : models/kau_qtable.json")
-
-
-if __name__ == "__main__":
-    print("=" * 55)
-    print("  IARMS — HISTORICAL DATA TRAINING")
-    print("=" * 55)
-    print(f"  Total scenarios: {len(HISTORICAL_SCENARIOS)}")
-    print(f"  Diseases covered: Cholera, Mpox, Ebola, COVID-19")
-    print(f"  Stages covered  : Early, Moderate, High, Critical,")
-    print(f"                    Declining, Resource Scarce,")
-    print(f"                    Well Coordinated, Edge Cases")
-
-    cce = CoordinationControlEngine(state_size=10, action_size=4)
-    kau = KnowledgeAdvisoryUnit()
-
-    train_cce(cce, HISTORICAL_SCENARIOS, epochs=10)
-    train_kau(kau, HISTORICAL_SCENARIOS, epochs=20)
-
-    print("\n" + "=" * 55)
-    print("  TRAINING COMPLETE")
-    print("  Models saved and ready for use")
-    print("=" * 55)

@@ -887,7 +887,7 @@
           "
         >
           No account? Register via the SRR panel after login.<br />
-          Default: admin_user / SecurePass123
+          The first start prints a password for each demo account.
         </div>
       </div>
     </div>
@@ -1228,6 +1228,30 @@
                   />
                   <span class="slider-val" id="v-days">7</span>
                 </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Resources Available (0–1)</label>
+                  <input type="number" id="cce-resources" min="0" max="1" step="0.1" value="0.4" />
+                </div>
+                <div class="form-group">
+                  <label>Hospitals Able to Help</label>
+                  <input type="number" id="cce-hospitals" min="0" value="3" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Health Personnel</label>
+                  <input type="number" id="cce-personnel" min="0" value="20" />
+                </div>
+                <div class="form-group">
+                  <label>Coordination Score (0–1)</label>
+                  <input type="number" id="cce-coordination" min="0" max="1" step="0.1" value="0.5" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Response Level (0–1)</label>
+                <input type="number" id="cce-response" min="0" max="1" step="0.1" value="0.6" />
               </div>
               <button class="btn btn-primary" onclick="runCCE()">
                 ▶ GET RECOMMENDATION
@@ -1654,7 +1678,7 @@
               </div>
               <div class="form-group">
                 <label>Password</label
-                ><input type="password" id="srr-pass" value="SecurePass123" />
+                ><input type="password" id="srr-pass" />
               </div>
               <div
                 id="srr-role-badge"
@@ -1841,12 +1865,40 @@
               <div class="grid-2">
                 <div class="form-group">
                   <label>Days Active</label>
-                  <input type="number" id="fa-days" value="18" />
+                  <input type="number" id="fa-days" value="24" />
                 </div>
                 <div class="form-group">
                   <label>Population</label>
                   <input type="number" id="fa-population" value="500000" />
                 </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Resources Available (0–1)</label>
+                  <input type="number" id="fa-resources" min="0" max="1" step="0.1" value="0.4" />
+                </div>
+                <div class="form-group">
+                  <label>Hospitals Able to Help</label>
+                  <input type="number" id="fa-hospitals" min="0" value="3" />
+                </div>
+              </div>
+              <div class="grid-2">
+                <div class="form-group">
+                  <label>Health Personnel</label>
+                  <input type="number" id="fa-personnel" min="0" value="20" />
+                </div>
+                <div class="form-group">
+                  <label>Coordination Score (0–1)</label>
+                  <input type="number" id="fa-coordination" min="0" max="1" step="0.1" value="0.5" />
+                </div>
+              </div>
+              <div class="form-group">
+                <label>Response Level (0–1)</label>
+                <input type="number" id="fa-response" min="0" max="1" step="0.1" value="0.6" />
+              </div>
+              <div class="form-group">
+                <label>Daily New Cases in This Region (oldest first)</label>
+                <textarea id="fa-history" rows="2" placeholder="At least 13 days, separated by commas">5, 6, 6, 7, 8, 8, 9, 10, 10, 11, 12, 13, 13, 14, 15, 16, 17, 18, 19, 20, 21</textarea>
               </div>
               <div
                 style="
@@ -2112,8 +2164,8 @@
         <div class="section" id="sec-outcomes">
           <div class="page-title">INTERVENTION OUTCOME TRACKING</div>
           <div class="alert alert-info">
-            ℹ Record what happened after a recommendation was implemented. This
-            helps the system learn which actions work best.
+            ℹ Record new cases 14 days after an action was taken. The system
+            compares them with its forecast and learns from the difference.
           </div>
 
           <div class="grid-2">
@@ -2130,15 +2182,7 @@
                 />
               </div>
               <div class="form-group">
-                <label>Disease</label>
-                <input type="text" id="oc-disease" value="Mpox" />
-              </div>
-              <div class="form-group">
-                <label>Region</label>
-                <input type="text" id="oc-region" value="North Central Zone" />
-              </div>
-              <div class="form-group">
-                <label>CCE Recommendation That Was Implemented</label>
+                <label>Action That Was Taken</label>
                 <select id="oc-recommendation">
                   <option>Deploy medical teams to affected region</option>
                   <option>
@@ -2150,26 +2194,16 @@
               </div>
               <div class="grid-2">
                 <div class="form-group">
-                  <label>Cases Before</label>
-                  <input type="number" id="oc-cases-before" value="320" />
+                  <label>New Cases in the 14 Days After</label>
+                  <input type="number" min="0" id="oc-cases-after" />
                 </div>
                 <div class="form-group">
-                  <label>Cases After</label>
-                  <input type="number" id="oc-cases-after" value="280" />
-                </div>
-              </div>
-              <div class="grid-2">
-                <div class="form-group">
-                  <label>Deaths Before</label>
-                  <input type="number" id="oc-deaths-before" value="28" />
-                </div>
-                <div class="form-group">
-                  <label>Deaths After</label>
-                  <input type="number" id="oc-deaths-after" value="22" />
+                  <label>New Deaths in the 14 Days After</label>
+                  <input type="number" min="0" id="oc-deaths-after" value="0" />
                 </div>
               </div>
               <div class="form-group">
-                <label>Outcome Rating</label>
+                <label>Your Rating (kept on record, not used for learning)</label>
                 <select id="oc-rating">
                   <option>Very Effective</option>
                   <option>Effective</option>
@@ -2275,7 +2309,31 @@
     </div>
 
     <script>
-      const API = "http://127.0.0.1:8000";
+      const API = window.location.origin;
+
+      // Adds the session token to each request and shows the server's own message on failure
+      async function api(url, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (srrToken) headers["authorization"] = srrToken;
+        const r = await fetch(url, { ...options, headers });
+        if (!r.ok && !url.endsWith("/srr/login")) {
+          const d = await r.json().catch(() => ({}));
+          throw new Error(
+            typeof d.detail === "string" ? d.detail : "Please check the values entered",
+          );
+        }
+        return r;
+      }
+
+      // Makes text typed by users safe to place inside the page
+      function esc(value) {
+        const div = document.createElement("div");
+        div.textContent = value ?? "";
+        return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+      }
+
+      const parseCounts = (text) =>
+        (text || "").split(/[,\s]+/).filter((v) => v !== "").map(Number).filter((v) => v >= 0);
       // ── THEME ──
       function applyTheme(theme) {
         document.documentElement.setAttribute("data-theme", theme);
@@ -2312,7 +2370,7 @@
         }
 
         try {
-          const r = await fetch(`${API}/srr/login`, {
+          const r = await api(`${API}/srr/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ username, password }),
@@ -2595,20 +2653,20 @@
         const el = document.getElementById("cce-result");
         el.textContent = "Processing...";
         try {
-          const r = await fetch(`${API}/cce/recommend`, {
+          const r = await api(`${API}/cce/recommend`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               cases: +document.getElementById("cce-cases").value,
               deaths: +document.getElementById("cce-deaths").value,
-              resources: 0.4,
-              hospitals: 3,
-              personnel: 20,
+              resources: +document.getElementById("cce-resources").value,
+              hospitals: +document.getElementById("cce-hospitals").value,
+              personnel: +document.getElementById("cce-personnel").value,
               region_risk: +document.getElementById("cce-risk").value / 10,
               supply_level: +document.getElementById("cce-supply").value / 10,
-              coordination_score: 0.5,
+              coordination_score: +document.getElementById("cce-coordination").value,
               days_since_outbreak: +document.getElementById("cce-days").value,
-              response_level: 0.6,
+              response_level: +document.getElementById("cce-response").value,
             }),
           });
           const d = await r.json();
@@ -2666,15 +2724,15 @@
     `;
         });
 
-        if (d.was_exploration) {
+        if (d.review_required) {
           html += `
       <div style="margin-top:0.5rem;padding:0.5rem;
                   background:rgba(255,183,0,0.08);
                   border:1px solid rgba(255,183,0,0.2);
                   border-radius:4px;font-size:0.72rem;
                   color:var(--accent4)">
-        ⚠ This decision involved exploration — the model occasionally
-        tries non-optimal actions to discover better strategies over time.
+        ⚠ The learned model and the rule disagree. An officer should decide
+        before any action is taken.
       </div>
     `;
         }
@@ -2687,7 +2745,7 @@
         const el = document.getElementById("kau-result");
         el.textContent = "Processing...";
         try {
-          const r = await fetch(`${API}/kau/advisory`, {
+          const r = await api(`${API}/kau/advisory`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2725,7 +2783,7 @@
             spread_rate: +document.getElementById("cru-spread").value / 10,
           };
 
-          const r = await fetch(`${API}/cru/response`, {
+          const r = await api(`${API}/cru/response`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(payload),
@@ -2849,7 +2907,7 @@
       async function registerRegion() {
         const el = document.getElementById("idru-reg-result");
         try {
-          const r = await fetch(`${API}/idru/register-region`, {
+          const r = await api(`${API}/idru/register-region`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2874,7 +2932,7 @@
       async function addResource() {
         const el = document.getElementById("idru-add-result");
         try {
-          const r = await fetch(`${API}/idru/add-resource`, {
+          const r = await api(`${API}/idru/add-resource`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2902,7 +2960,7 @@
         const el = document.getElementById("idru-track-result");
         el.textContent = "Loading...";
         try {
-          const r = await fetch(`${API}/idru/tracking-report`);
+          const r = await api(`${API}/idru/tracking-report`);
           const d = await r.json();
           el.textContent = d.written_report || fmt(d);
         } catch (e) {
@@ -2914,7 +2972,7 @@
       async function registerStakeholder() {
         const el = document.getElementById("ceu-reg-result");
         try {
-          const r = await fetch(`${API}/ceu/register-stakeholder`, {
+          const r = await api(`${API}/ceu/register-stakeholder`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2943,7 +3001,7 @@
         const el = document.getElementById("ceu-summary-result");
         el.textContent = "Loading...";
         try {
-          const r = await fetch(`${API}/ceu/engagement-summary`);
+          const r = await api(`${API}/ceu/engagement-summary`);
           const d = await r.json();
           el.textContent = d.written_report || fmt(d);
         } catch (e) {
@@ -2963,7 +3021,7 @@
         }
 
         try {
-          const r = await fetch(`${API}/srr/register`, {
+          const r = await api(`${API}/srr/register`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -2993,7 +3051,7 @@
       async function srrLogin() {
         const el = document.getElementById("srr-auth-result");
         try {
-          const r = await fetch(`${API}/srr/login`, {
+          const r = await api(`${API}/srr/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -3043,7 +3101,7 @@
         }
 
         try {
-          const r = await fetch(`${API}/srr/command`, {
+          const r = await api(`${API}/srr/command`, {
             method: "POST",
             headers: {
               "Content-Type": "application/json",
@@ -3110,20 +3168,6 @@
 
           // Build neighbouring region data
           const neighbourRegions = {};
-          const mainRegion = document.getElementById("fa-region").value;
-          const mainCases = document.getElementById("fa-cases").value;
-
-          if (mainCases) {
-            const parsed = mainCases
-              .toString()
-              .split(",")
-              .map((v) => parseInt(v.trim()))
-              .filter((v) => !isNaN(v));
-            if (parsed.length >= 2) {
-              neighbourRegions[mainRegion] = parsed;
-            }
-          }
-
           for (let i = 2; i <= 4; i++) {
             const rname = document
               .getElementById(`fa-region${i}`)
@@ -3132,17 +3176,14 @@
               .getElementById(`fa-cases${i}`)
               ?.value?.trim();
             if (rname && rcases) {
-              const parsed = rcases
-                .split(",")
-                .map((v) => parseInt(v.trim()))
-                .filter((v) => !isNaN(v));
+              const parsed = parseCounts(rcases);
               if (parsed.length >= 2) {
                 neighbourRegions[rname] = parsed;
               }
             }
           }
 
-          const r = await fetch(`${API}/outbreak/analyse`, {
+          const r = await api(`${API}/outbreak/analyse`, {
             method: "POST",
             headers: headers,
             body: JSON.stringify({
@@ -3158,8 +3199,12 @@
                 +document.getElementById("fa-resource").value / 10,
               days_active: +document.getElementById("fa-days").value,
               population: +document.getElementById("fa-population").value,
-              coordination_score: 0.5,
-              response_level: 0.6,
+              resources: +document.getElementById("fa-resources").value,
+              hospitals: +document.getElementById("fa-hospitals").value,
+              personnel: +document.getElementById("fa-personnel").value,
+              coordination_score: +document.getElementById("fa-coordination").value,
+              response_level: +document.getElementById("fa-response").value,
+              case_history: parseCounts(document.getElementById("fa-history").value),
               neighbour_regions: neighbourRegions,
             }),
           });
@@ -3182,6 +3227,8 @@
           const faExportBtn = document.getElementById("fa-export-btn");
           faExportBtn.style.display = "block";
           faExportBtn.onclick = () => exportPDF(d.report_id, d.timestamp);
+          document.getElementById("oc-report-id").value = d.report_id;
+          document.getElementById("oc-recommendation").value = d.cce.recommendation;
 
           document.getElementById("dash-alert").textContent = d.severity;
           logActivity(
@@ -3202,7 +3249,7 @@
           "<div class='alert alert-info'>Loading reports...</div>";
 
         try {
-          const r = await fetch(`${API}/reports/history`);
+          const r = await api(`${API}/reports/history`);
           const reports = await r.json();
 
           if (reports.length === 0) {
@@ -3242,8 +3289,8 @@
                         ${report.report_id}
                       </td>
                       <td>${report.timestamp}</td>
-                      <td>${report.disease}</td>
-                      <td>${report.region}</td>
+                      <td>${esc(report.disease)}</td>
+                      <td>${esc(report.region)}</td>
                       <td>${report.cases}</td>
                       <td>${report.deaths}</td>
                       <td>
@@ -3282,7 +3329,7 @@
         panel.scrollIntoView({ behavior: "smooth" });
 
         try {
-          const r = await fetch(`${API}/reports/history/${reportId}`);
+          const r = await api(`${API}/reports/history/${reportId}`);
           const d = await r.json();
 
           const severityColor = {
@@ -3377,7 +3424,16 @@
       function exportPDF(reportId, timestamp) {
         const ts = timestamp.replace(/:/g, "-").replace(" ", "_");
         const filename = `IARMS_Report_${reportId}_${ts}.pdf`;
-        window.open(`${API}/reports/export/${reportId}`, "_blank");
+        api(`${API}/reports/export/${reportId}`)
+          .then((r) => r.blob())
+          .then((blob) => {
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+            URL.revokeObjectURL(link.href);
+          })
+          .catch((e) => logActivity("PDF export failed: " + e.message, "critical"));
       }
 
       let currentReportId = null;
@@ -3392,7 +3448,7 @@
         panel.scrollIntoView({ behavior: "smooth" });
 
         try {
-          const r = await fetch(`${API}/reports/history/${reportId}`);
+          const r = await api(`${API}/reports/history/${reportId}`);
           const d = await r.json();
 
           let text = "";
@@ -3485,15 +3541,15 @@
           .map((v) => parseInt(v.trim()))
           .filter((v) => !isNaN(v));
 
-        if (caseHistory.length < 4) {
+        if (caseHistory.length < 13) {
           el.textContent =
-            "Please enter at least 4 data points for an accurate analysis.";
+            "Please enter at least 13 daily counts, oldest first.";
           el.className = "result-box error";
           return;
         }
 
         try {
-          const r = await fetch(`${API}/rnn/predict`, {
+          const r = await api(`${API}/rnn/predict`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
@@ -3758,7 +3814,7 @@
       //   }
 
       //   try {
-      //     const r = await fetch(`${API}/rnn/movement`, {
+      //     const r = await api(`${API}/rnn/movement`, {
       //       method: "POST",
       //       headers: { "Content-Type": "application/json" },
       //       body: JSON.stringify({ region_data: regionData, days_ahead: days }),
@@ -3783,7 +3839,7 @@
       async function loadModelStatus() {
         const el = document.getElementById("model-status-display");
         try {
-          const r = await fetch(`${API}/models/status`);
+          const r = await api(`${API}/models/status`);
           const d = await r.json();
 
           el.innerHTML = `
@@ -3796,9 +3852,7 @@
           <div>Saved to disk: <span style="color:${d.cce.saved ? "#00ff9d" : "#ff4b4b"}">
             ${d.cce.saved ? "YES" : "NO"}</span></div>
           <div>File size: ${d.cce.file_size}</div>
-          <div>Confidence: ${d.cce.confidence}%</div>
           <div>Memory size: ${d.cce.memory_size} experiences</div>
-          <div>Epsilon: ${d.cce.epsilon}</div>
         </div>
         <div style="background:rgba(0,0,0,0.3);border:1px solid var(--border);
                     border-radius:6px;padding:0.75rem">
@@ -3808,8 +3862,7 @@
           <div>Saved to disk: <span style="color:${d.kau.saved ? "#00ff9d" : "#ff4b4b"}">
             ${d.kau.saved ? "YES" : "NO"}</span></div>
           <div>File size: ${d.kau.file_size}</div>
-          <div>States learned: ${d.kau.states_learned}</div>
-          <div>Epsilon: ${d.kau.epsilon}</div>
+          <div>Profiles updated by outcomes: ${d.kau.states_learned}</div>
         </div>
       </div>
     `;
@@ -3824,7 +3877,7 @@
           "<div style='color:var(--text-dim);font-family:\"Share Tech Mono\",monospace;font-size:0.78rem;padding:1rem'>Loading board...</div>";
 
         try {
-          const r = await fetch(`${API}/idru/visual-report`);
+          const r = await api(`${API}/idru/visual-report`);
           const d = await r.json();
 
           if (d.total_regions === 0) {
@@ -3901,7 +3954,7 @@
                       margin-bottom:0.5rem">
             <div style="font-family:'Rajdhani',sans-serif;font-weight:700;
                         font-size:0.95rem;color:var(--text)">
-              ${region.name}
+              ${esc(region.name)}
             </div>
             <span style="font-family:'Share Tech Mono',monospace;font-size:0.68rem;
                          color:${riskColor};background:${riskColor}20;
@@ -3969,7 +4022,7 @@
             <td style="font-family:'Share Tech Mono',monospace;font-size:0.72rem">
               ${res.resource_id}
             </td>
-            <td>${res.type}</td>
+            <td>${esc(res.type)}</td>
             <td>${res.total_quantity}</td>
             <td style="color:#ffb700">${res.distributed}</td>
             <td style="color:#00ff9d">${res.available}</td>
@@ -3980,7 +4033,7 @@
                 ${res.status}
               </span>
             </td>
-            <td style="font-size:0.78rem;color:var(--text-dim)">${res.source}</td>
+            <td style="font-size:0.78rem;color:var(--text-dim)">${esc(res.source)}</td>
           </tr>
         `;
             });
@@ -4000,41 +4053,39 @@
       // ── INTERVENTION OUTCOMES ──
       async function recordOutcome() {
         const el = document.getElementById("oc-result");
+        if (document.getElementById("oc-cases-after").value === "") {
+          el.textContent = "Enter the number of new cases in the 14 days after the action.";
+          return;
+        }
         el.textContent = "Recording outcome...";
 
         try {
-          const headers = { "Content-Type": "application/json" };
-          if (srrToken) headers["authorization"] = srrToken;
-
-          const r = await fetch(`${API}/outcomes/record`, {
+          const r = await api(`${API}/outcomes/record`, {
             method: "POST",
-            headers: headers,
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              report_id: document.getElementById("oc-report-id").value,
-              disease: document.getElementById("oc-disease").value,
-              region: document.getElementById("oc-region").value,
-              cce_recommendation:
-                document.getElementById("oc-recommendation").value,
-              cases_before: +document.getElementById("oc-cases-before").value,
+              report_id: document.getElementById("oc-report-id").value.trim(),
+              action_taken: document.getElementById("oc-recommendation").value,
               cases_after: +document.getElementById("oc-cases-after").value,
-              deaths_before: +document.getElementById("oc-deaths-before").value,
               deaths_after: +document.getElementById("oc-deaths-after").value,
               outcome_rating: document.getElementById("oc-rating").value,
-              notes: document.getElementById("oc-notes").value,
+              notes: document.getElementById("oc-notes").value.trim(),
             }),
           });
 
           const d = await r.json();
           el.className = "result-box";
           el.textContent =
-            `Outcome recorded successfully.\n` +
-            `Outcome ID         : ${d.outcome_id}\n` +
-            `Effectiveness Score: ${d.effectiveness_score}\n` +
-            `${d.message}`;
+            `Outcome ID     : ${d.outcome_id}\n` +
+            `Expected cases : ${d.expected_cases ?? "no forecast"}\n` +
+            `Likely range   : ${d.range[0] ?? "-"} to ${d.range[1] ?? "-"}\n` +
+            `Reported cases : ${d.cases_after}\n` +
+            `Score (-1 to 1): ${d.effectiveness_score ?? "not scored"}\n` +
+            `${d.decision}`;
 
           logActivity(
             `Outcome recorded — Effectiveness: ${d.effectiveness_score}`,
-            d.effectiveness_score >= 0.7 ? "success" : "info",
+            d.learned ? "success" : "info",
           );
 
           loadOutcomeSummary();
@@ -4048,7 +4099,7 @@
         const el = document.getElementById("oc-summary");
 
         try {
-          const r = await fetch(`${API}/outcomes/summary`);
+          const r = await api(`${API}/outcomes/summary`);
           const d = await r.json();
 
           if (d.total_outcomes === 0) {
@@ -4059,9 +4110,9 @@
           }
 
           const effColor =
-            d.average_effectiveness >= 0.7
+            d.average_effectiveness > 0
               ? "#00ff9d"
-              : d.average_effectiveness >= 0.5
+              : d.average_effectiveness === 0
                 ? "#ffb700"
                 : "#ff4b4b";
 
@@ -4083,11 +4134,11 @@
                     border-radius:6px;padding:0.75rem;text-align:center">
           <div style="font-family:'Share Tech Mono',monospace;font-size:0.7rem;
                       color:var(--text-dim);margin-bottom:4px">
-            AVG EFFECTIVENESS
+            AVERAGE SCORE (-1 TO 1)
           </div>
           <div style="font-family:'Share Tech Mono',monospace;font-size:1.5rem;
                       color:${effColor}">
-            ${(d.average_effectiveness * 100).toFixed(1)}%
+            ${d.average_effectiveness.toFixed(2)}
           </div>
         </div>
       </div>
@@ -4099,7 +4150,7 @@
           MOST EFFECTIVE ACTION
         </div>
         <div style="font-size:0.85rem;color:var(--accent3)">
-          ${d.most_effective_action}
+          ${esc(d.most_effective_action)}
         </div>
       </div>
 
@@ -4136,7 +4187,7 @@
           "<div style='color:var(--text-dim);padding:1rem'>Loading...</div>";
 
         try {
-          const r = await fetch(`${API}/outcomes/history`);
+          const r = await api(`${API}/outcomes/history`);
           const d = await r.json();
 
           if (d.length === 0) {
@@ -4147,7 +4198,7 @@
           }
 
           const effColors = (score) =>
-            score >= 0.7 ? "#00ff9d" : score >= 0.5 ? "#ffb700" : "#ff4b4b";
+            score > 0 ? "#00ff9d" : score === 0 ? "#ffb700" : "#ff4b4b";
 
           let html = `
       <table>
@@ -4157,9 +4208,9 @@
             <th>Disease</th>
             <th>Region</th>
             <th>Action Taken</th>
-            <th>Cases Before→After</th>
+            <th>Expected→Reported</th>
             <th>Rating</th>
-            <th>Effectiveness</th>
+            <th>Score</th>
             <th>Recorded By</th>
             <th>Timestamp</th>
           </tr>
@@ -4169,15 +4220,15 @@
 
           d.forEach((o) => {
             const trend =
-              o.cases_after < o.cases_before
+              o.cases_after < (o.expected_cases ?? o.cases_before)
                 ? "↓"
-                : o.cases_after > o.cases_before
+                : o.cases_after > (o.expected_cases ?? o.cases_before)
                   ? "↑"
                   : "→";
             const trendColor =
-              o.cases_after < o.cases_before
+              o.cases_after < (o.expected_cases ?? o.cases_before)
                 ? "#00ff9d"
-                : o.cases_after > o.cases_before
+                : o.cases_after > (o.expected_cases ?? o.cases_before)
                   ? "#ff4b4b"
                   : "#ffb700";
             html += `
@@ -4185,21 +4236,21 @@
           <td style="font-family:'Share Tech Mono',monospace;font-size:0.72rem">
             ${o.outcome_id}
           </td>
-          <td>${o.disease}</td>
-          <td>${o.region}</td>
-          <td style="font-size:0.78rem">${o.cce_recommendation}</td>
+          <td>${esc(o.disease)}</td>
+          <td>${esc(o.region)}</td>
+          <td style="font-size:0.78rem">${esc(o.cce_recommendation)}</td>
           <td style="font-family:'Share Tech Mono',monospace;font-size:0.78rem">
-            ${o.cases_before}
+            ${o.expected_cases ?? o.cases_before ?? "-"}
             <span style="color:${trendColor}">${trend}</span>
             ${o.cases_after}
           </td>
-          <td>${o.outcome_rating}</td>
+          <td>${esc(o.outcome_rating)}</td>
           <td style="font-family:'Share Tech Mono',monospace;
                      color:${effColors(o.effectiveness_score)}">
-            ${(o.effectiveness_score * 100).toFixed(1)}%
+            ${o.effectiveness_score === null ? "-" : o.effectiveness_score.toFixed(2)}
           </td>
           <td style="font-size:0.75rem;color:var(--text-dim)">
-            ${o.recorded_by}
+            ${esc(o.recorded_by)}
           </td>
           <td style="font-size:0.72rem;color:var(--text-dim)">
             ${o.timestamp}
@@ -4218,7 +4269,7 @@
 
       async function loadDashboardSummary() {
         try {
-          const r = await fetch(`${API}/dashboard/summary`);
+          const r = await api(`${API}/dashboard/summary`);
           const d = await r.json();
 
           document.getElementById("dash-alert").textContent = d.alert_level;

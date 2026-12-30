@@ -1,4 +1,3 @@
-import numpy as np
 from datetime import datetime
 
 # ─── Communication & Response Unit ──────────────────────────────────────────
@@ -393,33 +392,3 @@ class CommunicationResponseUnit:
         lines.append("END OF REPORT")
 
         return "\n".join(lines)
-
-
-# ─── Quick Test ──────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    cru = CommunicationResponseUnit()
-
-    outbreak_data = {
-        "disease": "Mpox",
-        "region": "North Central Zone",
-        "cases": 320,
-        "deaths": 28,
-        "fatality_rate": 0.087,
-        "spread_rate": 0.65
-    }
-
-    result = cru.generate_full_response(outbreak_data)
-
-    print("CRU Response Report:")
-    print(f"  Disease          : {result['message']['disease']}")
-    print(f"  Region           : {result['message']['affected_region']}")
-    print(f"  Severity         : {result['severity']}")
-    print(f"  Priority         : {result['message']['priority']}")
-    print(f"  Total Cases      : {result['message']['total_cases']}")
-    print(f"  Total Deaths     : {result['message']['total_deaths']}")
-    print(f"  Fatality Rate    : {result['message']['fatality_rate']}")
-    print(f"  Recommended Actions:")
-    for action in result["message"]["recommended_actions"]:
-        print(f"    - {action}")
-    print(f"  Stakeholder Groups Notified: {result['total_stakeholder_groups']}")
-    print("CRU subsystem loaded successfully!")

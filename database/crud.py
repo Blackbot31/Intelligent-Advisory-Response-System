@@ -1,14 +1,13 @@
-from database.models import (
-    SessionLocal, User, OutbreakReport,
-    ResourceAllocation, Stakeholder,
-    EngagementLog, AccessLog, InterventionOutcome
-)
+import json
 
 from database.models import (
     SessionLocal, User, OutbreakReport,
-    ResourceAllocation, Stakeholder,
-    EngagementLog, AccessLog
+    ResourceAllocation, Stakeholder, SecuredRecord,
+    EngagementLog, AccessLog, InterventionOutcome
 )
+
+# Set by main.py so that report text is encrypted before it is saved
+encrypt = decrypt = lambda text: text
 
 
 def get_session():
@@ -81,7 +80,11 @@ def save_outbreak_report(report: dict, input_data: dict):
             cru_severity=report["cru"]["severity"],
             resources_allocated=report["idru"]["resources_allocated"],
             stakeholders_engaged=report["ceu"]["stakeholders_engaged"],
-            written_report=report.get("written_report", "")
+            written_report=encrypt(report.get("written_report", "")),
+            state=json.dumps(report["state"]),
+            outlook=json.dumps(report["outlook"]),
+            review_required=int(report["cce"]["review_required"]),
+            kau_action=report["kau"]["advisory_index"]
         )
         db.add(record)
         db.commit()
@@ -115,7 +118,11 @@ def load_all_reports():
                 "cru_severity": r.cru_severity,
                 "resources_allocated": r.resources_allocated,
                 "stakeholders_engaged": r.stakeholders_engaged,
-                "written_report": r.written_report
+                "written_report": decrypt(r.written_report or ""),
+                "state": json.loads(r.state or "null"),
+                "outlook": json.loads(r.outlook or "null"),
+                "review_required": bool(r.review_required),
+                "kau_action": r.kau_action
             }
             for r in reports
         ]
@@ -261,7 +268,10 @@ def save_outcome(outcome: dict):
             effectiveness_score = outcome["effectiveness_score"],
             notes               = outcome["notes"],
             recorded_by         = outcome["recorded_by"],
-            timestamp           = outcome["timestamp"]
+            timestamp           = outcome["timestamp"],
+            expected_cases      = outcome["expected_cases"],
+            learned             = int(outcome["learned"]),
+            decision            = outcome["decision"]
         )
         db.add(record)
         db.commit()
@@ -291,9 +301,52 @@ def load_all_outcomes():
                 "effectiveness_score": o.effectiveness_score,
                 "notes":               o.notes,
                 "recorded_by":         o.recorded_by,
-                "timestamp":           o.timestamp
+                "timestamp":           o.timestamp,
+                "expected_cases":      o.expected_cases,
+                "learned":             bool(o.learned),
+                "decision":            o.decision
             }
             for o in outcomes
         ]
+    finally:
+        db.close()
+
+
+# ── SECURED RECORDS, LOGS AND DELIVERY STATUS ───────────────────────────────
+def save_record(record: dict):
+    db = get_session()
+    try:
+        db.add(SecuredRecord(**record))
+        db.commit()
+    finally:
+        db.close()
+
+
+def load_records():
+    db = get_session()
+    try:
+        names = [c.name for c in SecuredRecord.__table__.columns]
+        return {r.resource_id: {n: getattr(r, n) for n in names} for r in db.query(SecuredRecord).all()}
+    finally:
+        db.close()
+
+
+def load_access_log():
+    db = get_session()
+    try:
+        names = [c.name for c in AccessLog.__table__.columns]
+        return [{n: getattr(r, n) for n in names} for r in db.query(AccessLog).order_by(AccessLog.timestamp).all()]
+    finally:
+        db.close()
+
+
+def update_allocation_status(tracking_id: str, status: str):
+    db = get_session()
+    try:
+        changed = db.query(ResourceAllocation).filter(
+            ResourceAllocation.tracking_id == tracking_id
+        ).update({"status": status})
+        db.commit()
+        return bool(changed)
     finally:
         db.close()

@@ -1,16 +1,13 @@
+import json
+import os
+
 import numpy as np
-import random
-from collections import defaultdict
 
 # ─── Knowledge-Based Advisory Unit ──────────────────────────────────────────
 class KnowledgeAdvisoryUnit:
     def __init__(self):
-        self.q_table = defaultdict(lambda: np.zeros(5))
+        self.q_table = {}
         self.learning_rate = 0.1
-        self.gamma = 0.95
-        self.epsilon = 1.0
-        self.epsilon_min = 0.01
-        self.epsilon_decay = 0.995
 
         # Advisory actions available
         self.advisories = [
@@ -42,60 +39,55 @@ class KnowledgeAdvisoryUnit:
                 "Declare public health emergency",
                 "Request military and civil defence support",
                 "Activate national emergency response committee"
+            ],
+            "prolonged_stage": [
+                "Review which control measures are still needed",
+                "Keep active case search and reporting in place",
+                "Plan supplies and staff rest for a longer response"
             ]
         }
 
+    def describe(self, state):
+        risk = "high" if state["risk_score"] > 0.6 else "low"
+        supply = "scarce" if state["resource_level"] < 0.4 else "adequate"
+        if state["days_active"] <= 14:
+            stage = "early"
+        else:
+            stage = "critical" if risk == "high" else "prolonged"
+        return risk, supply, stage
+
     def get_state_key(self, state):
-        # Convert continuous state to discrete key for Q-table
-        risk_level = "high" if state["risk_score"] > 0.6 else "low"
-        resource_level = "scarce" if state["resource_level"] < 0.4 else "adequate"
-        stage = "critical" if state["days_active"] > 14 else "early"
-        return f"{risk_level}_{resource_level}_{stage}"
+        return "_".join(self.describe(state))
+
+    def starting_values(self, state):
+        """Values before any outcome is known. The advisory chosen by the rule comes first."""
+        risk, _, stage = self.describe(state)
+        rule = 0 if risk == "low" else 3 if stage == "early" else 1
+        values = np.array([0.03, 0.05, 0.02, 0.04, 0.01])
+        values[rule] = 0.5
+        return values
+
+    def values(self, state):
+        return self.q_table.get(self.get_state_key(state), self.starting_values(state))
 
     def select_advisory(self, state):
-        state_key = self.get_state_key(state)
-        if random.random() <= self.epsilon:
-            action = random.randrange(len(self.advisories))
-        else:
-            action = np.argmax(self.q_table[state_key])
-        return action
+        return int(np.argmax(self.values(state)))
 
-    def update_knowledge(self, state, action, reward, next_state):
-        state_key = self.get_state_key(state)
-        next_state_key = self.get_state_key(next_state)
-        current_q = self.q_table[state_key][action]
-        next_q = np.max(self.q_table[next_state_key])
-        new_q = current_q + self.learning_rate * (
-            reward + self.gamma * next_q - current_q
-        )
-        self.q_table[state_key][action] = new_q
-        if self.epsilon > self.epsilon_min:
-            self.epsilon *= self.epsilon_decay
-            
+    def update_knowledge(self, state, action, reward):
+        """Tabular Q-learning update for a one-step episode."""
+        values = np.array(self.values(state), dtype=float)
+        values[action] += self.learning_rate * (reward - values[action])
+        self.q_table[self.get_state_key(state)] = values
+
     def save_model(self, path="models/kau_qtable.json"):
-        import os
-        import json
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        serializable = {
-            k: v.tolist()
-            for k, v in self.q_table.items()
-        }
         with open(path, "w") as f:
-            json.dump({
-                "q_table": serializable,
-                "epsilon": self.epsilon
-            }, f)
+            json.dump({k: np.asarray(v).tolist() for k, v in self.q_table.items()}, f, indent=1)
 
     def load_model(self, path="models/kau_qtable.json"):
-        import os
-        import json
         if not os.path.exists(path):
             return False
-        with open(path, "r") as f:
-            data = json.load(f)
-        for k, v in data["q_table"].items():
-            self.q_table[k] = np.array(v)
-        self.epsilon = data["epsilon"]
+        with open(path) as f:
+            self.q_table = {k: np.array(v) for k, v in json.load(f).items()}
         return True
 
     def get_contextual_advice(self, state):
@@ -104,10 +96,7 @@ class KnowledgeAdvisoryUnit:
             advisories.extend(self.knowledge_base["high_transmission"])
         if state["resource_level"] < 0.4:
             advisories.extend(self.knowledge_base["low_resources"])
-        if state["days_active"] <= 14:
-            advisories.extend(self.knowledge_base["early_stage"])
-        else:
-            advisories.extend(self.knowledge_base["critical_stage"])
+        advisories.extend(self.knowledge_base[f"{self.describe(state)[2]}_stage"])
         return advisories
 
     def generate_advisory(self, state):
@@ -116,14 +105,14 @@ class KnowledgeAdvisoryUnit:
         contextual_advice = self.get_contextual_advice(state)
         state_key        = self.get_state_key(state)
         result = {
+            "advisory_index":            action_index,
             "primary_advisory":          primary_advisory,
             "contextual_recommendations": contextual_advice,
-            "outbreak_stage": "Critical" if state["days_active"] > 14 else "Early",
+            "outbreak_stage": self.describe(state)[2].title(),
             "risk_level":     "High" if state["risk_score"] > 0.6 else "Low",
             "resource_status": "Scarce" if state["resource_level"] < 0.4 else "Adequate",
             "state_profile":  state_key
         }
-        self.save_model()
         result["written_report"] = self.generate_written_report(result)
         return result
         
@@ -184,8 +173,8 @@ class KnowledgeAdvisoryUnit:
         lines.append("")
         lines.append(
             f"  The advisories contained in this report are generated by a knowledge-based "
-            f"system that draws from an established outbreak response knowledge base and "
-            f"continuously refines its recommendations through reinforcement learning. "
+            f"system that draws from an outbreak response knowledge base. The order of the "
+            f"advisories changes only when a field result has been recorded. "
             f"Health authorities are advised to review these recommendations alongside "
             f"current field intelligence and epidemiological data before finalising "
             f"their response strategy."
@@ -194,29 +183,3 @@ class KnowledgeAdvisoryUnit:
         lines.append("END OF REPORT")
 
         return "\n".join(lines)
-
-
-# ─── Quick Test ──────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    kau = KnowledgeAdvisoryUnit()
-
-    # Simulated outbreak scenario
-    current_state = {
-        "risk_score": 0.75,
-        "resource_level": 0.3,
-        "days_active": 18,
-        "cases": 320,
-        "deaths": 25
-    }
-
-    result = kau.generate_advisory(current_state)
-
-    print("KAU Advisory Report:")
-    print(f"  Outbreak Stage       : {result['outbreak_stage']}")
-    print(f"  Risk Level           : {result['risk_level']}")
-    print(f"  Resource Status      : {result['resource_status']}")
-    print(f"  Primary Advisory     : {result['primary_advisory']}")
-    print(f"  Contextual Advice    :")
-    for advice in result["contextual_recommendations"]:
-        print(f"    - {advice}")
-    print("KAU subsystem loaded successfully!")

@@ -1,0 +1,104 @@
+{
+ "disease": "covid",
+ "weeks": 3894,
+ "groups": 79,
+ "median_error": {
+  "forecast": 26.7,
+  "last_week_repeated": 32.6
+ },
+ "log_error_change": {
+  "mean": -0.055,
+  "CI": [
+   -0.064,
+   -0.046
+  ]
+ },
+ "inside_range": {
+  "fixed": {
+   "share": 0.82,
+   "CI": [
+    0.797,
+    0.844
+   ]
+  },
+  "local": {
+   "share": 0.798,
+   "CI": [
+    0.79,
+    0.807
+   ]
+  }
+ },
+ "delay_0": {
+  "AUC": {
+   "before_after": 0.66,
+   "graded": 0.817,
+   "forecast": 0.845
+  },
+  "useless_given_full_marks": 0.584,
+  "graded_over_before_after": {
+   "gain": 0.157,
+   "CI": [
+    0.146,
+    0.173
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.028,
+   "CI": [
+    0.024,
+    0.032
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.821,
+    "useless_credited": 0.093,
+    "strong_held": 0.383,
+    "strong_credited": 0.6
+   },
+   "local": {
+    "useless_held": 0.799,
+    "useless_credited": 0.095,
+    "strong_held": 0.37,
+    "strong_credited": 0.61
+   }
+  }
+ },
+ "delay_5": {
+  "AUC": {
+   "before_after": 0.605,
+   "graded": 0.668,
+   "forecast": 0.691
+  },
+  "useless_given_full_marks": 0.584,
+  "graded_over_before_after": {
+   "gain": 0.063,
+   "CI": [
+    0.054,
+    0.074
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.023,
+   "CI": [
+    0.019,
+    0.027
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.821,
+    "useless_credited": 0.093,
+    "strong_held": 0.721,
+    "strong_credited": 0.243
+   },
+   "local": {
+    "useless_held": 0.799,
+    "useless_credited": 0.095,
+    "strong_held": 0.675,
+    "strong_credited": 0.284
+   }
+  }
+ }
+}

@@ -1,26 +1,9 @@
 """
-Two learning variants of the Coordination and Control Engine, sharing the
-identical network architecture used in the paper (subsystems/cce.py):
-    Linear(10,128) - ReLU - Linear(128,128) - ReLU - Linear(128,4)
+Two ways to train the network of subsystems/cce.py, for comparison.
 
-Route A - CorrectedDQN:
-    A genuine Deep Q-Network. The ORIGINAL training in
-    training/historical_data.py only ever stored the correct action with a
-    positive reward and never sampled the alternatives, so the value function
-    had no way to learn that other actions are worse (every Q-value drifted
-    toward ~1.0 and argmax became arbitrary -> chance accuracy).
-    This version fixes the experience collection: each scenario is a one-step
-    episode, actions are chosen epsilon-greedily so ALL actions are eventually
-    experienced, and the contrastive reward (+1 correct, -1 incorrect) lets
-    Q(s, best) rise and Q(s, wrong) fall. A target network is used for the
-    bootstrap term, as is standard for DQN.
-
-Route B - SupervisedCCE:
-    Treats the labelled (state -> best_action) data as what it actually is --
-    a classification problem -- and trains the same network with cross-entropy.
-
-Both expose .fit(X, y) and .predict(X); CorrectedDQN also records a learning
-curve (per-episode moving accuracy) for plotting.
+CorrectedDQN    one-step Q-learning. All four actions are tried, with a reward
+                of +1 for the recommended action and -1 for any other.
+SupervisedCCE   the same network trained as a classifier.
 """
 import numpy as np
 import torch
@@ -157,11 +140,3 @@ class CorrectedDQN:
         with torch.no_grad():
             q = self.net(torch.tensor(np.array(X), dtype=torch.float32))
         return q.argmax(1).numpy().astype(np.int64)
-
-    def confidence(self, X):
-        """Proper confidence: softmax over Q-values of the chosen action.
-        Replaces the cosmetic (1 - epsilon) used in the original code."""
-        with torch.no_grad():
-            q = self.net(torch.tensor(np.array(X), dtype=torch.float32))
-            p = torch.softmax(q, dim=1).numpy()
-        return p.max(1)

@@ -1,0 +1,104 @@
+{
+ "disease": "cholera",
+ "weeks": 381,
+ "groups": 26,
+ "median_error": {
+  "forecast": 38.7,
+  "last_week_repeated": 42.1
+ },
+ "log_error_change": {
+  "mean": -0.002,
+  "CI": [
+   -0.035,
+   0.027
+  ]
+ },
+ "inside_range": {
+  "fixed": {
+   "share": 0.69,
+   "CI": [
+    0.617,
+    0.751
+   ]
+  },
+  "local": {
+   "share": 0.806,
+   "CI": [
+    0.752,
+    0.843
+   ]
+  }
+ },
+ "delay_0": {
+  "AUC": {
+   "before_after": 0.629,
+   "graded": 0.786,
+   "forecast": 0.786
+  },
+  "useless_given_full_marks": 0.67,
+  "graded_over_before_after": {
+   "gain": 0.157,
+   "CI": [
+    0.127,
+    0.184
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.0,
+   "CI": [
+    -0.011,
+    0.013
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.688,
+    "useless_credited": 0.232,
+    "strong_held": 0.292,
+    "strong_credited": 0.7
+   },
+   "local": {
+    "useless_held": 0.807,
+    "useless_credited": 0.154,
+    "strong_held": 0.433,
+    "strong_credited": 0.563
+   }
+  }
+ },
+ "delay_5": {
+  "AUC": {
+   "before_after": 0.585,
+   "graded": 0.644,
+   "forecast": 0.647
+  },
+  "useless_given_full_marks": 0.67,
+  "graded_over_before_after": {
+   "gain": 0.059,
+   "CI": [
+    0.038,
+    0.083
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.003,
+   "CI": [
+    -0.005,
+    0.014
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.688,
+    "useless_credited": 0.232,
+    "strong_held": 0.558,
+    "strong_credited": 0.412
+   },
+   "local": {
+    "useless_held": 0.807,
+    "useless_credited": 0.154,
+    "strong_held": 0.703,
+    "strong_credited": 0.287
+   }
+  }
+ }
+}

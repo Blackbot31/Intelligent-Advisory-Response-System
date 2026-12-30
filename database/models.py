@@ -1,9 +1,9 @@
-from sqlalchemy import create_engine, Column, String, Integer, Float, DateTime, Text
-from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
-from datetime import datetime
+import os
 
-DATABASE_URL = "sqlite:///./iarms.db"
+from sqlalchemy import create_engine, inspect, text, Column, String, Integer, Float, Text
+from sqlalchemy.orm import declarative_base, sessionmaker
+
+DATABASE_URL = os.environ.get("IARMS_DATABASE", "sqlite:///./iarms.db")
 
 engine = create_engine(DATABASE_URL, connect_args={"check_same_thread": False})
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -40,7 +40,11 @@ class OutbreakReport(Base):
     cru_severity     = Column(String)
     resources_allocated = Column(Integer)
     stakeholders_engaged = Column(Integer)
-    written_report   = Column(Text)
+    written_report   = Column(Text)          # encrypted
+    state            = Column(Text)          # the ten measures given to the CCE
+    outlook          = Column(Text)          # 14-day forecast and likely range
+    review_required  = Column(Integer)
+    kau_action       = Column(Integer)
 
 
 class ResourceAllocation(Base):
@@ -101,15 +105,29 @@ class InterventionOutcome(Base):
     notes               = Column(Text)
     recorded_by         = Column(String)
     timestamp           = Column(String)
+    expected_cases      = Column(Integer)
+    learned             = Column(Integer)
+    decision            = Column(Text)
+
+
+class SecuredRecord(Base):
+    __tablename__ = "secured_records"
+    resource_id      = Column(String, primary_key=True)
+    name             = Column(String)
+    classification   = Column(String)
+    encrypted_data   = Column(Text)
+    stored_by        = Column(String)
+    date_stored      = Column(String)
 
 
 def init_db():
+    """Creates the tables, and adds new columns to a database from an earlier version."""
     Base.metadata.create_all(bind=engine)
-
-
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+    existing = inspect(engine)
+    with engine.begin() as connection:
+        for table in Base.metadata.sorted_tables:
+            have = {c["name"] for c in existing.get_columns(table.name)}
+            for column in table.columns:
+                if column.name not in have:
+                    kind = column.type.compile(engine.dialect)
+                    connection.execute(text(f"ALTER TABLE {table.name} ADD COLUMN {column.name} {kind}"))

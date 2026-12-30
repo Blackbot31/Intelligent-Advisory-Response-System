@@ -1,0 +1,104 @@
+{
+ "disease": "mpox",
+ "weeks": 1113,
+ "groups": 42,
+ "median_error": {
+  "forecast": 25.0,
+  "last_week_repeated": 26.9
+ },
+ "log_error_change": {
+  "mean": 0.047,
+  "CI": [
+   0.011,
+   0.116
+  ]
+ },
+ "inside_range": {
+  "fixed": {
+   "share": 0.823,
+   "CI": [
+    0.731,
+    0.88
+   ]
+  },
+  "local": {
+   "share": 0.793,
+   "CI": [
+    0.768,
+    0.81
+   ]
+  }
+ },
+ "delay_0": {
+  "AUC": {
+   "before_after": 0.674,
+   "graded": 0.846,
+   "forecast": 0.833
+  },
+  "useless_given_full_marks": 0.611,
+  "graded_over_before_after": {
+   "gain": 0.172,
+   "CI": [
+    0.136,
+    0.198
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": -0.013,
+   "CI": [
+    -0.021,
+    -0.006
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.822,
+    "useless_credited": 0.119,
+    "strong_held": 0.416,
+    "strong_credited": 0.578
+   },
+   "local": {
+    "useless_held": 0.791,
+    "useless_credited": 0.123,
+    "strong_held": 0.38,
+    "strong_credited": 0.616
+   }
+  }
+ },
+ "delay_5": {
+  "AUC": {
+   "before_after": 0.624,
+   "graded": 0.699,
+   "forecast": 0.689
+  },
+  "useless_given_full_marks": 0.611,
+  "graded_over_before_after": {
+   "gain": 0.075,
+   "CI": [
+    0.055,
+    0.093
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": -0.01,
+   "CI": [
+    -0.015,
+    -0.004
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.822,
+    "useless_credited": 0.119,
+    "strong_held": 0.743,
+    "strong_credited": 0.241
+   },
+   "local": {
+    "useless_held": 0.791,
+    "useless_credited": 0.123,
+    "strong_held": 0.683,
+    "strong_credited": 0.299
+   }
+  }
+ }
+}

@@ -1,4 +1,5 @@
-from subsystems.rnn import MovementPatternRecognizer
+from subsystems.outcome import OutcomeMonitor
+from subsystems.rnn import Forecaster, MovementPatternRecognizer, OutbreakTrendPredictor
 from datetime import datetime
 import uuid
 
@@ -11,6 +12,8 @@ class IARMSOrchestrator:
         self.idru = idru
         self.ceu  = ceu
         self.srr  = srr
+        self.forecaster = Forecaster()
+        self.monitor    = OutcomeMonitor(self.forecaster)
 
     def run_full_analysis(self, outbreak_input, srr_token=None):
         report_id = str(uuid.uuid4())[:8].upper()
@@ -22,18 +25,19 @@ class IARMSOrchestrator:
         cce_state = [
             outbreak_input["cases"],
             outbreak_input["deaths"],
-            outbreak_input.get("resources", 0.4),
-            outbreak_input.get("hospitals", 3),
-            outbreak_input.get("personnel", 20),
+            outbreak_input["resources"],
+            outbreak_input["hospitals"],
+            outbreak_input["personnel"],
             outbreak_input["risk_score"],
             outbreak_input["resource_level"],
-            outbreak_input.get("coordination_score", 0.5),
+            outbreak_input["coordination_score"],
             outbreak_input["days_active"],
-            outbreak_input.get("response_level", 0.5)
+            outbreak_input["response_level"]
         ]
         cce_result = self.cce.get_recommendation(cce_state)
         pipeline_log.append(
             f"CCE: Recommended — {cce_result['recommendation']}"
+            + (" (officer review needed)" if cce_result["review_required"] else "")
         )
 
         # ── STEP 2: KAU ──────────────────────────────────────────────────────
@@ -77,21 +81,29 @@ class IARMSOrchestrator:
             "LOW":      200
         }
         resource_qty = qty_map.get(severity, 500)
-        region_id = f"R-{report_id}"
-        self.idru.register_region(
-            region_id,
-            outbreak_input["region"],
-            population=outbreak_input.get("population", 500000),
-            risk_score=outbreak_input["risk_score"],
-            current_cases=outbreak_input["cases"]
-        )
+        # Counts by region, oldest first. A neighbour shares the risk score and
+        # population of the main region because only its counts are given.
+        main   = outbreak_input["region"]
+        series = {k: list(v) for k, v in (outbreak_input.get("neighbour_regions") or {}).items() if v}
+        if outbreak_input.get("case_history"):
+            series[main] = list(outbreak_input["case_history"])
+        region_ids = []
+        for name in [main] + [k for k in series if k != main]:
+            cases = outbreak_input["cases"] if name == main else sum(series[name])
+            self.idru.register_region(
+                name, name, population=outbreak_input.get("population", 500000),
+                risk_score=outbreak_input["risk_score"], current_cases=cases
+            )
+            region_ids.append(name)
         resource_id = self.idru.add_resource(
             "Emergency Medical Supplies",
             resource_qty,
             "IARMS Automated Allocation"
         )
-        idru_result = self.idru.allocate_resources(resource_id, resource_qty)
-        allocations = idru_result["allocations"] if isinstance(idru_result, dict) else idru_result
+        idru_result = self.idru.allocate_resources(
+            resource_id, resource_qty, region_ids
+        )
+        allocations = idru_result["allocations"]
         pipeline_log.append(
             f"IDRU: {resource_qty} units allocated across "
             f"{len(allocations)} region(s)"
@@ -122,60 +134,31 @@ class IARMSOrchestrator:
             f"CEU: {len(stakeholder_ids)} stakeholders engaged"
         )
 
-        # ── STEP 5.5: MOVEMENT PATTERN ───────────────────────────────────────
-        pipeline_log.append("RNN: Analysing geographic movement pattern...")
-        movement_result = None
-        try:
-            recognizer   = MovementPatternRecognizer()
-            neighbour_regions = outbreak_input.get("neighbour_regions", {})
-
-            if neighbour_regions and len(neighbour_regions) >= 2:
-                # Use real data provided by user
-                region_data = neighbour_regions
-                pipeline_log.append(
-                    f"RNN: Using real data for "
-                    f"{len(region_data)} region(s)"
-                )
-            else:
-                # Fall back to simulated data with honest labels
-                cases = outbreak_input["cases"]
-                region_data = {
-                    outbreak_input["region"]: [
-                        max(1, int(cases * 0.5)),
-                        max(1, int(cases * 0.65)),
-                        max(1, int(cases * 0.80)),
-                        cases
-                    ],
-                    "Projected Spread Zone 1": [
-                        max(1, int(cases * 0.08)),
-                        max(1, int(cases * 0.13)),
-                        max(1, int(cases * 0.20)),
-                        max(1, int(cases * 0.30))
-                    ],
-                    "Projected Spread Zone 2": [
-                        max(1, int(cases * 0.03)),
-                        max(1, int(cases * 0.06)),
-                        max(1, int(cases * 0.10)),
-                        max(1, int(cases * 0.16))
-                    ]
-                }
-                pipeline_log.append(
-                    "RNN: No neighbouring region data provided — "
-                    "using simulated spread projection"
-                )
-
-            movement_result = recognizer.analyze(
-                region_data, days_ahead=3
+        # ── STEP 5.5: FORECAST AND SPREAD ────────────────────────────────────
+        pipeline_log.append("RNN: Forecasting cases and comparing regions...")
+        outlook = self.monitor.expect(main, series)
+        if main in series:
+            trend = OutbreakTrendPredictor(self.forecaster).run_full_analysis(series[main], 7)
+            outlook["trend"], outlook["next_7_days"] = trend["trend"], trend["predictions"]
+        if outlook["expected"] is not None:
+            pipeline_log.append(
+                f"RNN: {outlook['expected']} cases expected in 14 days, "
+                f"likely range {outlook['low']} to {outlook['high']}"
             )
+        else:
+            pipeline_log.append(
+                "RNN: No 14-day forecast. It needs 13 daily counts and 20 cases in the last week"
+            )
+        movement_result = None
+        if len(series) >= 2:
+            movement_result = MovementPatternRecognizer(self.forecaster).analyze(series, days_ahead=3)
             pipeline_log.append(
                 f"RNN: Epicentre — {movement_result['epicentre']} | "
                 f"Spreading regions — {len(movement_result['spreading'])}"
             )
-        except Exception as e:
-            pipeline_log.append(
-                f"RNN: Movement analysis skipped — {str(e)}"
-            )
-        
+        else:
+            pipeline_log.append("RNN: Spread not analysed. Counts from two or more regions are needed")
+
         # ── STEP 6: SRR ──────────────────────────────────────────────────────
         pipeline_log.append("SRR: Securing and storing full report...")
         stored = False
@@ -214,8 +197,11 @@ class IARMSOrchestrator:
             "region":       outbreak_input["region"],
             "severity":     severity,
             "pipeline_log": pipeline_log,
+            "state":        cce_state,
+            "outlook":      outlook,
             "cce": cce_result,
             "kau": {
+                "advisory_index":            kau_result["advisory_index"],
                 "primary_advisory":          kau_result["primary_advisory"],
                 "outbreak_stage":            kau_result["outbreak_stage"],
                 "risk_level":                kau_result["risk_level"],
@@ -244,11 +230,11 @@ class IARMSOrchestrator:
                 "record_id":     resource_record_id
             },
             "movement": movement_result if movement_result else {
-                "epicentre": outbreak_input["region"],
+                "epicentre": None,
                 "spreading": [],
                 "at_risk": [],
                 "improving": [],
-                "written_report": "Movement pattern analysis not available."
+                "written_report": "Counts from two or more regions are needed."
             }
         }
 
@@ -290,12 +276,7 @@ class IARMSOrchestrator:
             f"outbreak state and recommends the following immediate action:"
         )
         lines.append(f"\n  ► {r['cce']['recommendation']}")
-        lines.append(
-            f"\n  This recommendation is based on the current risk profile, "
-            f"resource levels, and the number of active cases in the region. "
-            f"Response teams are advised to act on this recommendation without "
-            f"delay to prevent further escalation of the outbreak."
-        )
+        lines.append(f"\n  {r['cce']['explanation']}")
 
         lines.append("\n3. HEALTH ADVISORY (KAU)")
         lines.append("-" * 45)
@@ -324,9 +305,8 @@ class IARMSOrchestrator:
             lines.append(f"  {i}. {action}")
         lines.append(
             f"\n  A total of {r['cru']['stakeholder_groups_notified']} "
-            f"stakeholder groups have been formally notified of this outbreak "
-            f"and are expected to mobilise their respective response capacities "
-            f"in alignment with the above actions."
+            f"stakeholder groups should be notified of this outbreak "
+            f"so that they can mobilise in line with the above actions."
         )
 
         lines.append("\n5. RESOURCE ALLOCATION (IDRU)")
@@ -378,8 +358,8 @@ class IARMSOrchestrator:
                 f"  This report has been securely stored in the IARMS "
                 f"Secured Resource Repository under record ID "
                 f"{r['srr']['record_id']}. The data has been encrypted "
-                f"and is accessible only to authorised personnel with "
-                f"the appropriate access credentials and permissions."
+                f"and is accessible only to signed-in users whose role "
+                f"allows it."
             )
         else:
             lines.append(
@@ -389,8 +369,21 @@ class IARMSOrchestrator:
                 f"Repository and rerun the analysis."
             )
 
-        lines.append("\n8. GEOGRAPHIC MOVEMENT PATTERN (RNN)")
+        lines.append("\n8. CASE FORECAST AND SPREAD (RNN)")
         lines.append("-" * 45)
+        outlook = r["outlook"]
+        if outlook["expected"] is not None:
+            lines.append(
+                f"  About {outlook['expected']} new cases are expected over the next "
+                f"14 days if nothing changes. The likely range is {outlook['low']} to "
+                f"{outlook['high']}. The recent trend is {outlook['trend']}. The result "
+                f"of any action will be compared with this forecast after 14 days."
+            )
+        else:
+            lines.append(
+                "  No 14-day forecast was made. It needs at least 13 daily counts and "
+                "20 cases in the last week."
+            )
         movement = r.get("movement", {})
         if movement and movement.get("epicentre"):
             lines.append(
@@ -423,54 +416,16 @@ class IARMSOrchestrator:
             f"  The IARMS system has completed a full automated analysis "
             f"of the {r['disease']} outbreak in the {r['region']}. "
             f"The situation has been classified as {r['severity']} and "
-            f"requires immediate coordinated action from all relevant "
-            f"authorities. All six response subsystems have been activated "
+            f"needs a coordinated response at that level. All six response subsystems have been activated "
             f"and their outputs are reflected in this report. Response "
-            f"teams are advised to act on the recommendations contained "
-            f"herein without delay. This report should be shared with all "
+            f"teams should review the recommendations before acting on "
+            f"them. This report should be shared with all "
             f"relevant stakeholders and reviewed at regular intervals as "
             f"the outbreak situation evolves."
         )
 
         lines.append("\n" + "=" * 65)
-        lines.append("   END OF REPORT — GENERATED BY IARMS v1.0")
+        lines.append("   END OF REPORT — GENERATED BY IARMS")
         lines.append("=" * 65)
 
         return "\n".join(lines)
-
-
-# ─── Quick Test ───────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    from subsystems.cce  import CoordinationControlEngine
-    from subsystems.kau  import KnowledgeAdvisoryUnit
-    from subsystems.cru  import CommunicationResponseUnit
-    from subsystems.idru import IntelligentDistributionUnit
-    from subsystems.ceu  import CollaborationEngagementUnit
-    from subsystems.srr  import SecuredResourceRepository
-
-    cce  = CoordinationControlEngine(state_size=10, action_size=4)
-    kau  = KnowledgeAdvisoryUnit()
-    cru  = CommunicationResponseUnit()
-    idru = IntelligentDistributionUnit()
-    ceu  = CollaborationEngagementUnit()
-    srr  = SecuredResourceRepository()
-
-    orchestrator = IARMSOrchestrator(cce, kau, cru, idru, ceu, srr)
-
-    outbreak_input = {
-        "disease":            "Mpox",
-        "region":             "North Central Zone",
-        "cases":              320,
-        "deaths":             28,
-        "fatality_rate":      0.087,
-        "spread_rate":        0.65,
-        "risk_score":         0.75,
-        "resource_level":     0.3,
-        "days_active":        18,
-        "population":         500000,
-        "coordination_score": 0.5,
-        "response_level":     0.6
-    }
-
-    result = orchestrator.run_full_analysis(outbreak_input)
-    print(result["written_report"])

@@ -433,7 +433,7 @@ def generate_report_pdf(report_data: dict) -> bytes:
         color=TEXT_GREY, spaceAfter=6
     ))
     story.append(Paragraph(
-        f"IARMS v1.0 &nbsp;|&nbsp; Intelligent Advisory and Response Management System &nbsp;|&nbsp; "
+        f"IARMS &nbsp;|&nbsp; Intelligent Advisory and Response Management System &nbsp;|&nbsp; "
         f"Report ID: {report_data.get('report_id', '—')} &nbsp;|&nbsp; "
         f"Generated: {report_data.get('timestamp', '—')}",
         styles["Footer"]

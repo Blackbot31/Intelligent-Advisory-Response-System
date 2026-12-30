@@ -28,6 +28,9 @@ class CollaborationEngagementUnit:
 
     def register_stakeholder(self, name, stakeholder_type,
                               region, contact):
+        for sid, known in self.stakeholders.items():
+            if (known["name"], known["region"]) == (name, region):
+                return sid
         stakeholder_id = str(uuid.uuid4())[:8].upper()
         self.stakeholders[stakeholder_id] = {
             "stakeholder_id": stakeholder_id,
@@ -204,57 +207,3 @@ class CollaborationEngagementUnit:
         lines.append("END OF REPORT")
 
         return "\n".join(lines)
-
-
-# ─── Quick Test ──────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    ceu = CollaborationEngagementUnit()
-
-    # Register stakeholders
-    s1 = ceu.register_stakeholder(
-        "Federal Ministry of Health",
-        "Government Agency", "National", "fmoh@health.gov.ng")
-    s2 = ceu.register_stakeholder(
-        "WHO Nigeria Office",
-        "International Partner", "National", "who.ng@who.int")
-    s3 = ceu.register_stakeholder(
-        "North Central Community Health Network",
-        "Community Organisation", "North Central", "ncchn@health.org")
-
-    # Initiate collaboration
-    collab = ceu.initiate_collaboration(
-        title="Emergency Outbreak Coordination Meeting",
-        stakeholder_ids=[s1, s2, s3],
-        objective="Coordinate response activities across all affected zones",
-        duration_days=14
-    )
-
-    # Log engagements
-    ceu.log_engagement(s1, "Virtual Meeting",
-                       "Reviewed resource deployment status")
-    ceu.log_engagement(s2, "Situation Report",
-                       "WHO provided technical guidance on case management")
-    ceu.log_engagement(s3, "Field Coordination",
-                       "Community health workers briefed on protocols")
-
-    # Submit feedback
-    ceu.submit_feedback(s1, "Response Effectiveness",
-                        "Coordination improved significantly", 4.5)
-    ceu.submit_feedback(s2, "System Usability",
-                        "Advisory system is clear and actionable", 4.8)
-
-    # Get summary
-    summary = ceu.get_engagement_summary()
-
-    print("CEU Engagement Summary:")
-    print(f"  Total Stakeholders       : {summary['total_stakeholders']}")
-    print(f"  Total Engagements        : {summary['total_engagements']}")
-    print(f"  Active Collaborations    : {summary['active_collaborations']}")
-    print(f"  Total Feedback Received  : {summary['total_feedback_received']}")
-    print(f"  Average Feedback Rating  : {summary['average_feedback_rating']}")
-    print(f"  Stakeholder List         :")
-    for s in summary["stakeholder_list"]:
-        print(f"    - {s['name']:<45} "
-              f"Type: {s['type']:<25} "
-              f"Engagements: {s['engagements']}")
-    print("CEU subsystem loaded successfully!")

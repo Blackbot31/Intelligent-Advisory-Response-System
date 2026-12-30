@@ -2,14 +2,34 @@ import hashlib
 import hmac
 import secrets
 import uuid
-from datetime import datetime
-from cryptography.fernet import Fernet
+import os
+from datetime import datetime, timedelta
+
+from cryptography.fernet import Fernet, InvalidToken
+
+KEY_FILE = ".iarms_key"
+SESSION_HOURS = 8
+HASH_ROUNDS = 600_000
+
+
+def load_key():
+    """Key from IARMS_SECRET_KEY, or from a local file made on the first start."""
+    key = os.environ.get("IARMS_SECRET_KEY")
+    if key:
+        return key.encode()
+    if not os.path.exists(KEY_FILE):
+        with open(KEY_FILE, "wb") as f:
+            f.write(Fernet.generate_key())
+    with open(KEY_FILE, "rb") as f:
+        return f.read().strip()
 
 
 class SecuredResourceRepository:
-    def __init__(self):
-        self.encryption_key = Fernet.generate_key()
-        self.cipher         = Fernet(self.encryption_key)
+    def __init__(self, on_log=None, on_store=None):
+        """on_log and on_store are called with each new log entry and record, to save them."""
+        self.cipher         = Fernet(load_key())
+        self.on_log         = on_log
+        self.on_store       = on_store
         self.users          = {}
         self.resources      = {}
         self.access_log     = []
@@ -69,16 +89,23 @@ class SecuredResourceRepository:
 
     def hash_password(self, password):
         salt   = secrets.token_hex(16)
-        hashed = hmac.new(
-            salt.encode(), password.encode(), hashlib.sha256
-        ).hexdigest()
-        return f"{salt}:{hashed}"
+        hashed = hashlib.pbkdf2_hmac(
+            "sha256", password.encode(), salt.encode(), HASH_ROUNDS
+        ).hex()
+        return f"pbkdf2:{HASH_ROUNDS}:{salt}:{hashed}"
 
     def verify_password(self, password, stored_hash):
-        salt, hashed = stored_hash.split(":")
-        check = hmac.new(
-            salt.encode(), password.encode(), hashlib.sha256
-        ).hexdigest()
+        parts = stored_hash.split(":")
+        if parts[0] == "pbkdf2":
+            _, rounds, salt, hashed = parts
+            check = hashlib.pbkdf2_hmac(
+                "sha256", password.encode(), salt.encode(), int(rounds)
+            ).hex()
+        else:                                   # accounts made by earlier versions
+            salt, hashed = parts
+            check = hmac.new(
+                salt.encode(), password.encode(), hashlib.sha256
+            ).hexdigest()
         return hmac.compare_digest(hashed, check)
 
     def register_user(self, username, password, role):
@@ -98,18 +125,18 @@ class SecuredResourceRepository:
         return {"success": True, "user_id": user_id, "role": role}
 
     def login(self, username, password):
-        if username not in self.users:
-            return {"error": "Invalid credentials"}
-        user = self.users[username]
-        if not self.verify_password(password, user["password_hash"]):
+        user = self.users.get(username)
+        if not user or not self.verify_password(password, user["password_hash"]):
+            self.log_access(username, "LOGIN DENIED", "-", "Wrong username or password")
             return {"error": "Invalid credentials"}
         session_token = secrets.token_hex(32)
         self.sessions[session_token] = {
             "username":    username,
             "role":        user["role"],
             "permissions": user["permissions"],
-            "login_time":  datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            "expires":     datetime.now() + timedelta(hours=SESSION_HOURS)
         }
+        self.log_access(username, "LOGIN", "-", "Signed in")
         return {
             "success":       True,
             "session_token": session_token,
@@ -118,7 +145,11 @@ class SecuredResourceRepository:
         }
 
     def verify_session(self, session_token):
-        return self.sessions.get(session_token)
+        session = self.sessions.get(session_token)
+        if session and session["expires"] < datetime.now():
+            del self.sessions[session_token]
+            return None
+        return session
 
     def encrypt_data(self, data):
         return self.cipher.encrypt(data.encode()).decode()
@@ -126,12 +157,20 @@ class SecuredResourceRepository:
     def decrypt_data(self, encrypted_data):
         return self.cipher.decrypt(encrypted_data.encode()).decode()
 
+    def decrypt_or_plain(self, text):
+        """Text saved by earlier versions was not encrypted and is returned as it is."""
+        try:
+            return self.decrypt_data(text)
+        except (InvalidToken, ValueError):
+            return text
+
     def store_resource(self, session_token, resource_name,
                        resource_data, classification):
         session = self.verify_session(session_token)
         if not session:
             return {"error": "Unauthorised access"}
         if "write" not in session["permissions"]:
+            self.log_access(session["username"], "WRITE DENIED", "-", resource_name)
             return {"error": "Insufficient permissions"}
         resource_id = str(uuid.uuid4())[:8].upper()
         encrypted   = self.encrypt_data(str(resource_data))
@@ -143,6 +182,8 @@ class SecuredResourceRepository:
             "stored_by":     session["username"],
             "date_stored":   datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
+        if self.on_store:
+            self.on_store(self.resources[resource_id])
         self.log_access(session["username"], "WRITE",
                         resource_id, "Resource stored successfully")
         return {"success": True, "resource_id": resource_id,
@@ -170,14 +211,17 @@ class SecuredResourceRepository:
         }
 
     def log_access(self, username, action, resource_id, note):
-        self.access_log.append({
+        entry = {
             "log_id":      str(uuid.uuid4())[:8].upper(),
             "username":    username,
             "action":      action,
             "resource_id": resource_id,
             "note":        note,
             "timestamp":   datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        })
+        }
+        self.access_log.append(entry)
+        if self.on_log:
+            self.on_log(entry)
 
     def process_nlp_command(self, session_token, command):
         session = self.verify_session(session_token)
@@ -220,6 +264,9 @@ class SecuredResourceRepository:
             }
 
         elif matched_action == "view_access_log":
+            if "manage_users" not in session["permissions"]:
+                self.log_access(session["username"], "LOG DENIED", "-", "Asked for the access log")
+                return {"response": "Only an administrator can view the access log."}
             return {
                 "response":      "Access log retrieved",
                 "total_entries": len(self.access_log),
@@ -470,17 +517,3 @@ class SecuredResourceRepository:
                 ),
                 "topic": "General"
             }
-
-
-# ── Quick Test ────────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    srr = SecuredResourceRepository()
-    srr.register_user("admin_user", "SecurePass123", "admin")
-    session = srr.login("admin_user", "SecurePass123")
-    token   = session["session_token"]
-
-    result = srr.process_nlp_command(
-        token, "what should i do for cholera outbreak"
-    )
-    print(result["response"])
-    print("\nSRR subsystem loaded successfully!")

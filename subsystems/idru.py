@@ -1,4 +1,3 @@
-import numpy as np
 from datetime import datetime
 import uuid
 
@@ -22,12 +21,13 @@ class IntelligentDistributionUnit:
 
     def register_region(self, region_id, region_name, population,
                         risk_score, current_cases):
+        earlier = self.regions.get(region_id, {}).get("resources_allocated", {})
         self.regions[region_id] = {
             "name": region_name,
             "population": population,
             "risk_score": risk_score,
             "current_cases": current_cases,
-            "resources_allocated": {},
+            "resources_allocated": earlier,
             "last_updated": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
 
@@ -44,15 +44,20 @@ class IntelligentDistributionUnit:
         }
         return resource_id
 
-    def calculate_priority_score(self, region):
+    @staticmethod
+    def incidence(region):
+        return region["current_cases"] / max(region["population"], 1)
+
+    def calculate_priority_score(self, region, highest_incidence):
+        """Incidence is divided by that of the worst-hit region so all terms run from 0 to 1."""
         score = (
             region["risk_score"] * 0.4 +
-            (region["current_cases"] / max(region["population"], 1)) * 0.4 +
+            self.incidence(region) / max(highest_incidence, 1e-12) * 0.4 +
             (1 / max(len(region["resources_allocated"]), 1)) * 0.2
         )
         return round(score, 4)
 
-    def allocate_resources(self, resource_id, total_quantity):
+    def allocate_resources(self, resource_id, total_quantity, region_ids=None):
         if not self.regions:
             return {"error": "No regions registered"}
 
@@ -60,9 +65,11 @@ class IntelligentDistributionUnit:
             return {"error": "Resource not found"}
 
         # Score and rank all regions
+        chosen = {r: self.regions[r] for r in (region_ids or self.regions)}
+        highest = max(self.incidence(r) for r in chosen.values())
         region_scores = []
-        for rid, region in self.regions.items():
-            score = self.calculate_priority_score(region)
+        for rid, region in chosen.items():
+            score = self.calculate_priority_score(region, highest)
             region_scores.append((rid, score))
 
         region_scores.sort(key=lambda x: x[1], reverse=True)
@@ -105,6 +112,15 @@ class IntelligentDistributionUnit:
         )
         return {"allocations": allocations, "written_report": written}
         
+    def update_status(self, tracking_id, status):
+        if status not in ("Dispatched", "In transit", "Delivered", "Lost"):
+            return {"error": "Unknown status"}
+        for record in self.distribution_log:
+            if record["tracking_id"] == tracking_id:
+                record["status"] = status
+                return record
+        return {"error": "Tracking ID not found"}
+
     def get_tracking_report(self):
         report = {
             "total_resources_registered": len(self.resource_registry),
@@ -187,44 +203,3 @@ class IntelligentDistributionUnit:
         lines.append("END OF REPORT")
 
         return "\n".join(lines)
-
-
-# ─── Quick Test ──────────────────────────────────────────────────────────────
-if __name__ == "__main__":
-    idru = IntelligentDistributionUnit()
-
-    # Register regions
-    idru.register_region("R001", "North Central Zone",
-                         population=500000, risk_score=0.85,
-                         current_cases=320)
-    idru.register_region("R002", "South West Zone",
-                         population=750000, risk_score=0.55,
-                         current_cases=120)
-    idru.register_region("R003", "North East Zone",
-                         population=300000, risk_score=0.70,
-                         current_cases=210)
-
-    # Add resources
-    res1 = idru.add_resource("Testing Kits", 1000, "Federal Ministry of Health")
-    res2 = idru.add_resource("Personal Protective Equipment",
-                             500, "WHO Emergency Supply")
-
-    # Allocate resources
-    allocations = idru.allocate_resources(res1, 1000)
-
-    print("IDRU Distribution Report:")
-    print(f"  Resource Type : Testing Kits")
-    print(f"  Total Quantity: 1000")
-    print(f"  Allocations   :")
-    for alloc in allocations:
-        print(f"    - {alloc['region_name']:<25} "
-              f"Qty: {alloc['quantity_allocated']:<6} "
-              f"Priority Score: {alloc['priority_score']:<8} "
-              f"Status: {alloc['status']} "
-              f"Tracking ID: {alloc['tracking_id']}")
-
-    report = idru.get_tracking_report()
-    print(f"\n  Total Resources Registered : {report['total_resources_registered']}")
-    print(f"  Total Regions              : {report['total_regions']}")
-    print(f"  Total Distributions        : {report['total_distributions']}")
-    print("IDRU subsystem loaded successfully!")

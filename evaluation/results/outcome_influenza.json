@@ -1,0 +1,104 @@
+{
+ "disease": "influenza",
+ "weeks": 2378,
+ "groups": 7,
+ "median_error": {
+  "forecast": 39.5,
+  "last_week_repeated": 45.6
+ },
+ "log_error_change": {
+  "mean": -0.056,
+  "CI": [
+   -0.073,
+   -0.034
+  ]
+ },
+ "inside_range": {
+  "fixed": {
+   "share": 0.689,
+   "CI": [
+    0.648,
+    0.72
+   ]
+  },
+  "local": {
+   "share": 0.774,
+   "CI": [
+    0.724,
+    0.813
+   ]
+  }
+ },
+ "delay_0": {
+  "AUC": {
+   "before_after": 0.67,
+   "graded": 0.754,
+   "forecast": 0.781
+  },
+  "useless_given_full_marks": 0.52,
+  "graded_over_before_after": {
+   "gain": 0.084,
+   "CI": [
+    0.05,
+    0.101
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.027,
+   "CI": [
+    0.016,
+    0.033
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.69,
+    "useless_credited": 0.165,
+    "strong_held": 0.403,
+    "strong_credited": 0.578
+   },
+   "local": {
+    "useless_held": 0.776,
+    "useless_credited": 0.112,
+    "strong_held": 0.534,
+    "strong_credited": 0.454
+   }
+  }
+ },
+ "delay_5": {
+  "AUC": {
+   "before_after": 0.597,
+   "graded": 0.624,
+   "forecast": 0.641
+  },
+  "useless_given_full_marks": 0.52,
+  "graded_over_before_after": {
+   "gain": 0.027,
+   "CI": [
+    0.011,
+    0.036
+   ]
+  },
+  "forecast_over_graded": {
+   "gain": 0.017,
+   "CI": [
+    0.01,
+    0.021
+   ]
+  },
+  "single_result": {
+   "fixed": {
+    "useless_held": 0.69,
+    "useless_credited": 0.165,
+    "strong_held": 0.621,
+    "strong_credited": 0.323
+   },
+   "local": {
+    "useless_held": 0.776,
+    "useless_credited": 0.112,
+    "strong_held": 0.74,
+    "strong_credited": 0.222
+   }
+  }
+ }
+}
