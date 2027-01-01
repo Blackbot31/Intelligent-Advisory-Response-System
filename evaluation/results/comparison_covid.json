@@ -1,0 +1,126 @@
+{
+ "disease": "covid",
+ "weeks": 3894,
+ "methods": {
+  "Recurrent network": {
+   "median_error": 26.7,
+   "log_error": 0.372,
+   "network_minus_method": {
+    "mean": 0.0,
+    "CI": [
+     0.0,
+     0.0
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.845,
+    "delay_5": 0.691
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.936,
+    "delay_5": 0.577
+   },
+   "not_fitted": 0
+  },
+  "Last week repeated": {
+   "median_error": 32.6,
+   "log_error": 0.427,
+   "network_minus_method": {
+    "mean": -0.055,
+    "CI": [
+     -0.064,
+     -0.046
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.817,
+    "delay_5": 0.668
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.665,
+    "delay_5": 0.113
+   },
+   "not_fitted": 0
+  },
+  "ARIMA": {
+   "median_error": 29.0,
+   "log_error": 0.399,
+   "network_minus_method": {
+    "mean": -0.027,
+    "CI": [
+     -0.04,
+     -0.014
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.83,
+    "delay_5": 0.682
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.892,
+    "delay_5": 0.562
+   },
+   "not_fitted": 0
+  },
+  "Exponential smoothing": {
+   "median_error": 31.7,
+   "log_error": 0.426,
+   "network_minus_method": {
+    "mean": -0.054,
+    "CI": [
+     -0.066,
+     -0.043
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.817,
+    "delay_5": 0.669
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.721,
+    "delay_5": 0.189
+   },
+   "not_fitted": 0
+  },
+  "ARIMA, daily counts": {
+   "median_error": 36.1,
+   "log_error": 0.581,
+   "network_minus_method": {
+    "mean": -0.209,
+    "CI": [
+     -0.248,
+     -0.169
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.754,
+    "delay_5": 0.63
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.743,
+    "delay_5": 0.401
+   },
+   "not_fitted": 0
+  },
+  "Exponential smoothing, daily counts": {
+   "median_error": 38.5,
+   "log_error": 0.621,
+   "network_minus_method": {
+    "mean": -0.249,
+    "CI": [
+     -0.295,
+     -0.203
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.748,
+    "delay_5": 0.627
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.735,
+    "delay_5": 0.369
+   },
+   "not_fitted": 0
+  }
+ }
+}

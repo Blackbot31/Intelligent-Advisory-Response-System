@@ -32,9 +32,11 @@ python -m evaluation.outcome_study cholera
 python -m evaluation.learning_study cholera
 python -m evaluation.coordination
 python -m evaluation.holdout
+python -m evaluation.forecast_comparison cholera
+python -m evaluation.forecast_comparison cholera simple
 ```
 
-Use `covid`, `influenza` or `mpox` in place of `cholera`. Results are saved in `evaluation/results`. The rules we set before testing are in `evaluation/PROTOCOL.md`, and the data sources are in `data/README.md`. The mpox file has to be downloaded first.
+Use `covid`, `influenza` or `mpox` in place of `cholera`. Results are saved in `evaluation/results`. The rules we set before testing are in `evaluation/PROTOCOL.md`, and the data sources are in `data/README.md`. The mpox file has to be downloaded first. The forecast comparison also needs `pip install statsforecast`.
 
 To train the models again:
 

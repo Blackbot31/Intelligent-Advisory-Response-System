@@ -1,0 +1,86 @@
+{
+ "disease": "influenza",
+ "weeks": 2378,
+ "methods": {
+  "Recurrent network": {
+   "median_error": 39.5,
+   "log_error": 0.482,
+   "network_minus_method": {
+    "mean": 0.0,
+    "CI": [
+     0.0,
+     0.0
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.781,
+    "delay_5": 0.641
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.928,
+    "delay_5": 0.512
+   },
+   "not_fitted": 0
+  },
+  "Last week repeated": {
+   "median_error": 45.6,
+   "log_error": 0.539,
+   "network_minus_method": {
+    "mean": -0.056,
+    "CI": [
+     -0.073,
+     -0.034
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.754,
+    "delay_5": 0.624
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.591,
+    "delay_5": 0.05
+   },
+   "not_fitted": 0
+  },
+  "ARIMA(1,1,0)": {
+   "median_error": 46.2,
+   "log_error": 0.542,
+   "network_minus_method": {
+    "mean": -0.06,
+    "CI": [
+     -0.092,
+     -0.011
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.754,
+    "delay_5": 0.624
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.585,
+    "delay_5": 0.062
+   },
+   "not_fitted": 7
+  },
+  "Damped trend": {
+   "median_error": 45.1,
+   "log_error": 0.543,
+   "network_minus_method": {
+    "mean": -0.06,
+    "CI": [
+     -0.109,
+     -0.009
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.756,
+    "delay_5": 0.627
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.616,
+    "delay_5": 0.083
+   },
+   "not_fitted": 110
+  }
+ }
+}

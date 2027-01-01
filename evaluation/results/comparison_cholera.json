@@ -1,0 +1,86 @@
+{
+ "disease": "cholera",
+ "weeks": 381,
+ "methods": {
+  "Recurrent network": {
+   "median_error": 38.7,
+   "log_error": 0.491,
+   "network_minus_method": {
+    "mean": 0.0,
+    "CI": [
+     0.0,
+     0.0
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.786,
+    "delay_5": 0.647
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.971,
+    "delay_5": 0.876
+   },
+   "not_fitted": 0
+  },
+  "Last week repeated": {
+   "median_error": 42.1,
+   "log_error": 0.493,
+   "network_minus_method": {
+    "mean": -0.002,
+    "CI": [
+     -0.035,
+     0.027
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.786,
+    "delay_5": 0.644
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.849,
+    "delay_5": 0.509
+   },
+   "not_fitted": 0
+  },
+  "ARIMA": {
+   "median_error": 51.8,
+   "log_error": 0.645,
+   "network_minus_method": {
+    "mean": -0.154,
+    "CI": [
+     -0.211,
+     -0.089
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.726,
+    "delay_5": 0.61
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.538,
+    "delay_5": 0.191
+   },
+   "not_fitted": 0
+  },
+  "Exponential smoothing": {
+   "median_error": 48.6,
+   "log_error": 0.578,
+   "network_minus_method": {
+    "mean": -0.087,
+    "CI": [
+     -0.143,
+     -0.028
+    ]
+   },
+   "AUC": {
+    "delay_0": 0.754,
+    "delay_5": 0.624
+   },
+   "best_action_first_after_100": {
+    "delay_0": 0.574,
+    "delay_5": 0.18
+   },
+   "not_fitted": 37
+  }
+ }
+}
